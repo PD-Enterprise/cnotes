@@ -39,6 +39,8 @@
 	import ImageUploadModal from './ImageUploadModal.svelte';
 	import TextAlign from '@tiptap/extension-text-align';
 	import Typography from '@tiptap/extension-typography';
+	import { ListKit } from '@tiptap/extension-list';
+	import ListKeymap from '@tiptap/extension-list-keymap';
 	import OcrModal from './ocrModal.svelte';
 
 	let element: any = $state();
@@ -133,7 +135,12 @@
 		editorState.editor = new Editor({
 			element: element,
 			extensions: [
-				StarterKit,
+				StarterKit.configure({
+					bulletList: false,
+					orderedList: false,
+					listItem: false,
+					listKeymap: false
+				}),
 				CustomHeading.configure({ levels: [1, 2, 3] }),
 				Underline,
 				Highlight.configure({
@@ -154,7 +161,13 @@
 					alignments: ['left', 'center', 'right', 'justify'],
 					defaultAlignment: 'left'
 				}),
-				Typography
+				Typography,
+				ListKit.configure({
+					listKeymap: false,
+					taskItem: false,
+					taskList: false
+				}),
+				ListKeymap
 			],
 			content: content || '',
 			onTransaction: ({ editor }) => {

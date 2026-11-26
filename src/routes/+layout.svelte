@@ -1,10 +1,9 @@
 <script lang="ts">
 	// Imports
 	import '../app.css';
-	import { onMount, type Snippet } from 'svelte';
+	import type { Snippet } from 'svelte';
 	import Navbar from './components/navbar.svelte';
 	import type { PageData } from './$types';
-	import Loader from './components/loader.svelte';
 	import { onNavigate } from '$app/navigation';
 	import { isAuthenticated, userData } from '$lib/stores/store.svelte';
 	import NotLoggedIn from './components/notLoggedIn.svelte';
@@ -12,28 +11,32 @@
 	import { page } from '$app/state';
 
 	let { children, data }: { children: Snippet; data: PageData } = $props();
-	let isLoaded = $state(false);
 
-	onMount(() => {
-		setTimeout(() => {
-			isLoaded = true;
-		}, 50);
-	});
-	$effect(() => {
-		if (!data.session || data.session == null) {
+	function syncAuthFromData(pageData: PageData) {
+		if (!pageData.session?.user) {
 			isAuthenticated.value = false;
-		} else {
-			isAuthenticated.value = true;
-			const user = data.session.user;
-			if (user) {
-				userData.value = {
-					name: user?.name ? user?.name : '',
-					email: user?.email ? user?.email : '',
-					image: user?.image,
-					membership: data.membership
-				};
-			}
+			userData.value = {
+				name: '',
+				email: '',
+				image: '',
+				membership: undefined
+			};
+			return;
 		}
+
+		isAuthenticated.value = true;
+		userData.value = {
+			name: pageData.session.user.name ?? '',
+			email: pageData.session.user.email ?? '',
+			image: pageData.session.user.image,
+			membership: pageData.membership
+		};
+	}
+
+	syncAuthFromData(data);
+
+	$effect(() => {
+		syncAuthFromData(data);
 	});
 
 	onNavigate((navigation) => {
@@ -67,15 +70,7 @@
 	{/if}
 </svelte:head>
 
-{#if !isLoaded}
-	<Loader title="Loading Cnotes..." />
-{/if}
-
-<div
-	class="main flex h-screen flex-col {isLoaded
-		? 'opacity-100'
-		: 'opacity-0'} overflow-hidden transition-opacity duration-400"
->
+<div class="main flex h-screen flex-col overflow-hidden">
 	<SvelteToast />
 	{#if !isAuthenticated.value}
 		{#if !(page.url.pathname.endsWith('/login') || page.url.pathname.endsWith('/sharing'))}
@@ -89,10 +84,6 @@
 </div>
 
 <style>
-	.navbar {
-		margin: 0;
-		padding: 0;
-	}
 	::view-transition-old(note-card-*) {
 		animation:
 			fade-out 0.25s both,

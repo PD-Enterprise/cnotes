@@ -3,6 +3,15 @@
 
 <head>
 	<meta charset="utf-8" />
+	<script>
+		try {
+			const storedTheme = localStorage.getItem('theme');
+			const theme = storedTheme === 'light' ? 'light' : 'dark';
+			document.documentElement.setAttribute('data-theme', theme);
+		} catch {
+			document.documentElement.setAttribute('data-theme', 'dark');
+		}
+	</script>
 	<link rel="icon" href="/icon.png" />
 	<link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png">
 	<link rel="manifest" href="%sveltekit.assets%/manifest.json" />

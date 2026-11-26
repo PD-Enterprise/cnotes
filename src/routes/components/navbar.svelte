@@ -212,11 +212,13 @@
 			id="note-title"
 			href="/">{toTitleCase(title)}</a
 		>
-		{#if isNotePage && !sidebarOpen.value}
-			<button onclick={openSidebar} class="btn btn-ghost btn-sm">
-				<IconSidebar width="22" height="22" />
-			</button>
-		{/if}
+		<div class="flex grow items-center justify-end gap-1">
+			{#if isNotePage && !sidebarOpen.value}
+				<button onclick={openSidebar} class="btn btn-ghost btn-sm">
+					<IconSidebar width="22" height="22" />
+				</button>
+			{/if}
+		</div>
 		{#if isSharingPage}
 			<div class="flex grow items-center justify-end gap-1">
 				<a

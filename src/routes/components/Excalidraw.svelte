@@ -6,7 +6,6 @@
 		ExcalidrawInitialDataState
 	} from '@excalidraw/excalidraw/types/types';
 	import { showToast } from '$lib/utils/svelteToastsUtil';
-	import Loader from './loader.svelte';
 
 	let rootEl: HTMLElement;
 	let props = $props();
@@ -55,9 +54,16 @@
 	});
 </script>
 
-{#if !isExcalidrawEditorLoaded}
-	<Loader title="Loading Excalidraw..." />
-{/if}
+	{#if !isExcalidrawEditorLoaded}
+		<div
+			class="bg-base-200 flex h-full min-h-[320px] flex-col items-center justify-center gap-3"
+			role="status"
+			aria-label="Loading diagram editor"
+		>
+			<span class="loading loading-spinner loading-lg text-primary"></span>
+			<p class="text-base-content/70">Loading Excalidraw...</p>
+		</div>
+	{/if}
 
 <div bind:this={rootEl} class="root"></div>
 

@@ -61,7 +61,23 @@
 	let heading1Active = $state(false);
 	let heading2Active = $state(false);
 	let heading3Active = $state(false);
+	let openGroup: string | null = $state(null);
 	let imageUploadCount = $state(0);
+
+	function toggleGroup(name: string) {
+		openGroup = openGroup === name ? null : name;
+	}
+
+	function closeGroups() {
+		openGroup = null;
+	}
+
+	function handleWindowClick(event: MouseEvent) {
+		const target = event.target as HTMLElement | null;
+		if (!target?.closest('.toolbar-group')) {
+			closeGroups();
+		}
+	}
 	let imageLimit = $derived(
 		userData.value.membership === 'tier-1'
 			? 3
@@ -211,6 +227,8 @@
 	});
 </script>
 
+<svelte:window onclick={handleWindowClick} />
+
 <div
 	class="editor-container flex w-full flex-col p-0"
 	id="editor"
@@ -219,234 +237,337 @@
 	{#if editable}
 		<div class="tipex-controller control-group flex flex-row">
 			<div class="tipex-basic-controller-wrapper flex flex-row flex-wrap rounded-md">
-				<button
-					class="editor-button is-active"
-					title="Heading 1"
-					aria-label="Heading 1"
-					onclick={() => {
-						editorState.editor.commands.toggleHeading({ level: 1 });
-					}}
-					class:active={heading1Active}
-				>
-					H1
-				</button>
-				<button
-					class="editor-button is-active"
-					title="Heading 2"
-					aria-label="Heading 2"
-					onclick={() => {
-						editorState.editor.commands.toggleHeading({ level: 2 });
-					}}
-					class:active={heading2Active}
-				>
-					H2
-				</button>
-				<button
-					class="editor-button is-active"
-					title="Heading 3"
-					aria-label="Heading 3"
-					onclick={() => {
-						editorState.editor.commands.toggleHeading({ level: 3 });
-					}}
-					class:active={heading3Active}
-				>
-					H3
-				</button>
-				<button
-					aria-label="Paragraph"
-					title="Paragraph"
-					onclick={() => {
-						editorState.editor.chain().focus().setParagraph().run();
-					}}
-					class="editor-button btn"
-					class:active={isParagraphActive}><IconParagraph /></button
-				>
-				<button
-					aria-label="Bold"
-					title="Bold"
-					onclick={() => {
-						editorState.editor?.chain().focus().toggleBold().run();
-					}}
-					class="editor-button"
-					class:active={isBoldActive}
-				>
-					<IconBold />
-				</button>
-				<button
-					aria-label="Italic"
-					title="Italic"
-					onclick={() => {
-						editorState.editor?.chain().focus().toggleItalic().run();
-					}}
-					class="editor-button"
-					class:active={isItalicActive}
-				>
-					<IconItalic />
-				</button>
-				<button
-					aria-label="Underline"
-					title="Underline"
-					class="editor-button btn"
-					onclick={() => {
-						editorState.editor.chain().focus().toggleUnderline().run();
-					}}
-					class:active={isUnderlineActive}
-				>
-					<IconUnderline />
-				</button>
-				<button
-					aria-label="Highlight"
-					title="Highlight"
-					class="editor-button btn"
-					onclick={() => {
-						editorState.editor.chain().focus().toggleHighlight().run();
-					}}
-					class:active={isHighlightActive}><IconHighlight /></button
-				>
-				<button
-					aria-label="Subscript"
-					title="Subscript"
-					onclick={() => {
-						editorState.editor?.chain().focus().toggleSubscript().run();
-					}}
-					class="editor-button"
-					class:active={isSubscriptActive}
-				>
-					<IconSubscript />
-				</button>
-				<button
-					aria-label="Superscript"
-					title="Superscript"
-					onclick={() => {
-						editorState.editor?.chain().focus().toggleSuperscript().run();
-					}}
-					class="editor-button"
-					class:active={isSuperscriptActive}
-				>
-					<IconSuperscript />
-				</button>
-				<button
-					aria-label="Left"
-					title="Left"
-					onclick={() => {
-						editorState.editor?.commands.toggleTextAlign('left');
-					}}
-					class="editor-button"
-					class:active={isLeftAlignActive}
-				>
-					<IconAlignLeft width="24" height="24" />
-				</button>
-				<button
-					aria-label="Center"
-					title="Center"
-					onclick={() => {
-						editorState.editor?.commands.toggleTextAlign('center');
-					}}
-					class="editor-button"
-					class:active={isCenterAlignActive}
-				>
-					<IconAlignCenter width="24" height="24" />
-				</button>
-				<button
-					aria-label="Right"
-					title="Right"
-					onclick={() => {
-						editorState.editor?.commands.toggleTextAlign('right');
-					}}
-					class="editor-button"
-					class:active={isRightAlignActive}
-				>
-					<IconAlignRight width="24" height="24" />
-				</button>
-				<button
-					aria-label="Justify"
-					title="Justify"
-					onclick={() => {
-						editorState.editor?.commands.toggleTextAlign('justify');
-					}}
-					class="editor-button"
-					class:active={isJustifyAlignActive}
-				>
-					<IconAlignJustify width="24" height="24" />
-				</button>
-				<button
-					aria-label="Table"
-					title="Table"
-					onclick={() => {
-						editorState.editor
-							.chain()
-							.focus()
-							.insertTable({ rows: 3, cols: 2, withHeaderRow: false })
-							.run();
-						isTableActive = true;
-					}}
-					class="editor-button"
-					class:active={isTableActive}
-				>
-					<IconTable />
-				</button>
-				{#if isTableActive}
+				<div class="toolbar-group" class:open={openGroup === 'headings'}>
 					<button
-						aria-label="Add Row After"
-						title="Add Row After"
-						onclick={() => {
-							if (editorState) {
-								editorState.editor.chain().focus().addRowAfter().run();
-							}
+						type="button"
+						class="editor-button group-trigger"
+						title="Headings"
+						aria-label="Headings"
+						aria-expanded={openGroup === 'headings'}
+						class:has-active={heading1Active || heading2Active || heading3Active || isParagraphActive}
+						onclick={(e) => {
+							e.stopPropagation();
+							toggleGroup('headings');
 						}}
-						class="editor-button"
 					>
-						<IconAddRow width="24" height="24" />
+						<span class="group-trigger-label">H</span>
 					</button>
+					<div class="group-items">
+						<button
+							class="editor-button is-active"
+							title="Heading 1"
+							aria-label="Heading 1"
+							onclick={() => {
+								editorState.editor.commands.toggleHeading({ level: 1 });
+								closeGroups();
+							}}
+							class:active={heading1Active}
+						>
+							H1
+						</button>
+						<button
+							class="editor-button is-active"
+							title="Heading 2"
+							aria-label="Heading 2"
+							onclick={() => {
+								editorState.editor.commands.toggleHeading({ level: 2 });
+								closeGroups();
+							}}
+							class:active={heading2Active}
+						>
+							H2
+						</button>
+						<button
+							class="editor-button is-active"
+							title="Heading 3"
+							aria-label="Heading 3"
+							onclick={() => {
+								editorState.editor.commands.toggleHeading({ level: 3 });
+								closeGroups();
+							}}
+							class:active={heading3Active}
+						>
+							H3
+						</button>
+						<button
+							aria-label="Paragraph"
+							title="Paragraph"
+							onclick={() => {
+								editorState.editor.chain().focus().setParagraph().run();
+								closeGroups();
+							}}
+							class="editor-button btn"
+							class:active={isParagraphActive}><IconParagraph /></button
+						>
+					</div>
+				</div>
+
+				<div class="toolbar-group" class:open={openGroup === 'format'}>
 					<button
-						aria-label="Add Column After"
-						title="Add Column After"
-						onclick={() => {
-							if (editorState) {
-								editorState.editor.chain().focus().addColumnAfter().run();
-							}
+						type="button"
+						class="editor-button group-trigger"
+						title="Format"
+						aria-label="Format"
+						aria-expanded={openGroup === 'format'}
+						class:has-active={isBoldActive || isItalicActive || isUnderlineActive || isHighlightActive}
+						onclick={(e) => {
+							e.stopPropagation();
+							toggleGroup('format');
 						}}
-						class="editor-button"
 					>
-						<IconAddColumn width="24" height="24" />
+						<IconBold />
 					</button>
+					<div class="group-items">
+						<button
+							aria-label="Bold"
+							title="Bold"
+							onclick={() => {
+								editorState.editor?.chain().focus().toggleBold().run();
+								closeGroups();
+							}}
+							class="editor-button"
+							class:active={isBoldActive}
+						>
+							<IconBold />
+						</button>
+						<button
+							aria-label="Italic"
+							title="Italic"
+							onclick={() => {
+								editorState.editor?.chain().focus().toggleItalic().run();
+								closeGroups();
+							}}
+							class="editor-button"
+							class:active={isItalicActive}
+						>
+							<IconItalic />
+						</button>
+						<button
+							aria-label="Underline"
+							title="Underline"
+							class="editor-button btn"
+							onclick={() => {
+								editorState.editor.chain().focus().toggleUnderline().run();
+								closeGroups();
+							}}
+							class:active={isUnderlineActive}
+						>
+							<IconUnderline />
+						</button>
+						<button
+							aria-label="Highlight"
+							title="Highlight"
+							class="editor-button btn"
+							onclick={() => {
+								editorState.editor.chain().focus().toggleHighlight().run();
+								closeGroups();
+							}}
+							class:active={isHighlightActive}><IconHighlight /></button
+						>
+					</div>
+				</div>
+
+				<div class="toolbar-group" class:open={openGroup === 'script'}>
 					<button
-						aria-label="Delete Row"
-						title="Delete Row"
-						onclick={() => {
-							if (editorState) {
-								editorState.editor.chain().focus().deleteRow().run();
-							}
+						type="button"
+						class="editor-button group-trigger"
+						title="Subscript/Superscript"
+						aria-label="Subscript and superscript"
+						aria-expanded={openGroup === 'script'}
+						class:has-active={isSubscriptActive || isSuperscriptActive}
+						onclick={(e) => {
+							e.stopPropagation();
+							toggleGroup('script');
 						}}
-						class="editor-button"
 					>
-						<IconDeleteRow width="20" height="20" />
+						<IconSuperscript />
 					</button>
+					<div class="group-items">
+						<button
+							aria-label="Subscript"
+							title="Subscript"
+							onclick={() => {
+								editorState.editor?.chain().focus().toggleSubscript().run();
+								closeGroups();
+							}}
+							class="editor-button"
+							class:active={isSubscriptActive}
+						>
+							<IconSubscript />
+						</button>
+						<button
+							aria-label="Superscript"
+							title="Superscript"
+							onclick={() => {
+								editorState.editor?.chain().focus().toggleSuperscript().run();
+								closeGroups();
+							}}
+							class="editor-button"
+							class:active={isSuperscriptActive}
+						>
+							<IconSuperscript />
+						</button>
+					</div>
+				</div>
+
+				<div class="toolbar-group" class:open={openGroup === 'align'}>
 					<button
-						aria-label="Delete Column"
-						title="Delete Column"
-						onclick={() => {
-							if (editorState) {
-								editorState.editor.chain().focus().deleteColumn().run();
-							}
+						type="button"
+						class="editor-button group-trigger"
+						title="Align"
+						aria-label="Alignment"
+						aria-expanded={openGroup === 'align'}
+						class:has-active={isLeftAlignActive || isCenterAlignActive || isRightAlignActive || isJustifyAlignActive}
+						onclick={(e) => {
+							e.stopPropagation();
+							toggleGroup('align');
 						}}
-						class="editor-button"
 					>
-						<IconDeleteColumn width="20" height="20" />
+						<IconAlignLeft />
 					</button>
+					<div class="group-items">
+						<button
+							aria-label="Left"
+							title="Left"
+							onclick={() => {
+								editorState.editor?.commands.toggleTextAlign('left');
+								closeGroups();
+							}}
+							class="editor-button"
+							class:active={isLeftAlignActive}
+						>
+							<IconAlignLeft width="24" height="24" />
+						</button>
+						<button
+							aria-label="Center"
+							title="Center"
+							onclick={() => {
+								editorState.editor?.commands.toggleTextAlign('center');
+								closeGroups();
+							}}
+							class="editor-button"
+							class:active={isCenterAlignActive}
+						>
+							<IconAlignCenter width="24" height="24" />
+						</button>
+						<button
+							aria-label="Right"
+							title="Right"
+							onclick={() => {
+								editorState.editor?.commands.toggleTextAlign('right');
+								closeGroups();
+							}}
+							class="editor-button"
+							class:active={isRightAlignActive}
+						>
+							<IconAlignRight width="24" height="24" />
+						</button>
+						<button
+							aria-label="Justify"
+							title="Justify"
+							onclick={() => {
+								editorState.editor?.commands.toggleTextAlign('justify');
+								closeGroups();
+							}}
+							class="editor-button"
+							class:active={isJustifyAlignActive}
+						>
+							<IconAlignJustify width="24" height="24" />
+						</button>
+					</div>
+				</div>
+
+				<div class="toolbar-group table-group" class:open={isTableActive}>
 					<button
-						aria-label="Delete Table"
-						title="Delete Table"
+						aria-label="Table"
+						title="Table"
 						onclick={() => {
-							if (editorState) {
-								editorState.editor.chain().focus().deleteTable().run();
+							if (isTableActive) {
+								editorState.editor.chain().focus().run();
+								isTableActive = false;
+								return;
 							}
+							editorState.editor
+								.chain()
+								.focus()
+								.insertTable({ rows: 3, cols: 2, withHeaderRow: false })
+								.run();
+							isTableActive = true;
 						}}
-						class="editor-button"
+						class="editor-button group-trigger"
+						class:has-active={isTableActive}
 					>
-						<IconDeleteTable width="20" height="20" />
+						<IconTable />
 					</button>
-				{/if}
+					<div class="group-items table-items" aria-hidden={!isTableActive}>
+						<button
+							aria-label="Add Row After"
+							title="Add Row After"
+							tabindex={isTableActive ? 0 : -1}
+							onclick={() => {
+								if (editorState) {
+									editorState.editor.chain().focus().addRowAfter().run();
+								}
+							}}
+							class="editor-button"
+						>
+							<IconAddRow width="24" height="24" />
+						</button>
+						<button
+							aria-label="Add Column After"
+							title="Add Column After"
+							tabindex={isTableActive ? 0 : -1}
+							onclick={() => {
+								if (editorState) {
+									editorState.editor.chain().focus().addColumnAfter().run();
+								}
+							}}
+							class="editor-button"
+						>
+							<IconAddColumn width="24" height="24" />
+						</button>
+						<button
+							aria-label="Delete Row"
+							title="Delete Row"
+							tabindex={isTableActive ? 0 : -1}
+							onclick={() => {
+								if (editorState) {
+									editorState.editor.chain().focus().deleteRow().run();
+								}
+							}}
+							class="editor-button"
+						>
+							<IconDeleteRow width="20" height="20" />
+						</button>
+						<button
+							aria-label="Delete Column"
+							title="Delete Column"
+							tabindex={isTableActive ? 0 : -1}
+							onclick={() => {
+								if (editorState) {
+									editorState.editor.chain().focus().deleteColumn().run();
+								}
+							}}
+							class="editor-button"
+						>
+							<IconDeleteColumn width="20" height="20" />
+						</button>
+						<button
+							aria-label="Delete Table"
+							title="Delete Table"
+							tabindex={isTableActive ? 0 : -1}
+							onclick={() => {
+								if (editorState) {
+									editorState.editor.chain().focus().deleteTable().run();
+									isTableActive = false;
+								}
+							}}
+							class="editor-button"
+						>
+							<IconDeleteTable width="20" height="20" />
+						</button>
+					</div>
+				</div>
 				<button
 					aria-label="Youtube"
 					title="YouTube"
@@ -539,6 +660,80 @@
 		display: flex;
 		flex-wrap: wrap;
 		gap: 0.125rem;
+		align-items: center;
+	}
+	.toolbar-group {
+		display: inline-flex;
+		position: relative;
+		align-items: center;
+	}
+	.group-trigger {
+		display: inline-flex;
+		flex-shrink: 0;
+	}
+	.group-trigger-label {
+		font-size: 0.8rem;
+		font-weight: 700;
+		line-height: 1;
+	}
+	.group-items {
+		display: inline-flex;
+		align-items: center;
+		gap: 0.125rem;
+		max-width: 0;
+		opacity: 0;
+		overflow: hidden;
+		padding: 0;
+		margin: 0;
+		pointer-events: none;
+		transform: translateX(-6px) scale(0.98);
+		transform-origin: left center;
+		transition:
+			max-width 180ms ease,
+			opacity 140ms ease,
+			transform 180ms ease,
+			padding 180ms ease;
+		white-space: nowrap;
+	}
+	.toolbar-group.open .group-items {
+		max-width: 16rem;
+		opacity: 1;
+		padding-left: 0.125rem;
+		pointer-events: auto;
+		transform: translateX(0) scale(1);
+	}
+	.table-group.open .table-items {
+		max-width: 20rem;
+	}
+	.toolbar-group.open .group-trigger,
+	.group-trigger.has-active {
+		background-color: var(--color-base-300);
+		color: var(--color-base-content);
+	}
+	@media (max-width: 900px) {
+		.group-items {
+			display: none;
+			position: absolute;
+			top: calc(100% + 0.25rem);
+			left: 0;
+			z-index: 30;
+			max-width: none;
+			padding: 0.25rem;
+			margin: 0;
+			overflow: visible;
+			background-color: var(--color-base-200);
+			border: var(--border) solid var(--color-base-300);
+			border-radius: var(--radius-box);
+			box-shadow: 0 8px 24px rgba(0, 0, 0, 0.12);
+			transform: none;
+			transition: none;
+		}
+		.toolbar-group.open .group-items {
+			display: inline-flex;
+			max-width: none;
+			padding: 0.25rem;
+			transform: none;
+		}
 	}
 	.editor-button {
 		background-color: transparent;

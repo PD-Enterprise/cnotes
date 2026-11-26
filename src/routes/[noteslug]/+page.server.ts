@@ -1,5 +1,4 @@
 import { getNote } from '$lib/api/get-note';
-import { returnJson } from '$lib/utils/returnJson';
 import type { PageServerLoad } from './$types';
 
 export const load: PageServerLoad = async ({ params, request }) => {
@@ -7,12 +6,27 @@ export const load: PageServerLoad = async ({ params, request }) => {
 	const cookieHeader = request.headers.get('cookie') || '';
 
 	try {
-		const [success, error, message, data] = await getNote(cookieHeader, slug, 'metadata');
-		if (error || !success) {
-			return returnJson(data, message, null, error).json();
+		const [success, failed, message, data] = await getNote(cookieHeader, slug, 'metadata');
+		if (failed || !success) {
+			return {
+				status: typeof data === 'number' ? data : 500,
+				message,
+				data: null,
+				error: failed
+			};
 		}
-		return returnJson(200, 'Note fetched successfully', data, null).json();
+		return {
+			status: 200,
+			message: 'Note fetched successfully',
+			data,
+			error: null
+		};
 	} catch (e) {
-		return returnJson(503, 'Error fetching note metadata', null, e).json();
+		return {
+			status: 503,
+			message: 'Error fetching note metadata',
+			data: null,
+			error: e
+		};
 	}
 };

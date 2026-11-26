@@ -1,6 +1,6 @@
 <script lang="ts">
 	// Imports
-	import { onDestroy, onMount } from 'svelte';
+	import { onMount } from 'svelte';
 	import type { note } from '../types';
 	import { showToast } from '$lib/utils/svelteToastsUtil';
 	import { theme, EditorNoteData, isAuthenticated, sidebarOpen } from '$lib/stores/store.svelte';
@@ -11,15 +11,16 @@
 	import ShareModel from '../components/shareModel.svelte';
 	import { toTitleCase } from '$lib/utils/toTitleCase';
 	import IconSidebar from '~icons/material-symbols/left-panel-open';
-	import { getNotes } from '$lib/api/get-notes';
+
+	let { data } = $props();
 
 	// Variables
 	let error: string = $state('');
-	let originalNote = $state(null);
+	let originalNote = $state<note | null>(null);
 	let excalidrawIsDirty = $state(false);
 	let excalidrawKey = $state(0);
 	let excalidrawAPI: ExcalidrawImperativeAPI | undefined = $state();
-	let isChanged = $derived(() => {
+	let isChanged = $derived.by(() => {
 		if (EditorNoteData.value.type === 'diagram') {
 			return excalidrawIsDirty;
 		}
@@ -29,8 +30,7 @@
 	let isK_12: string = $state('true');
 	let initialTitle: string = $state('');
 	let isTitleChanged: boolean = $state(false);
-	let localNote: any = null;
-	let hasLocalNote = false;
+	let isContentLoading: boolean = $state(true);
 	let editor: HTMLDivElement;
 	let isDrawerOpen = $state(true);
 
@@ -41,43 +41,59 @@
 		drawer.checked = false;
 	}
 
-	// Functions
-	async function getNote(slug: string) {
-		const response = await fetch(`${slug}`, {
-			method: 'GET',
-			headers: { 'Content-Type': 'application/json' }
-		});
-		const result = await response.json();
-
-		if (!result.data || result.status != 200 || !result.data[0]) {
-			if (!hasLocalNote) {
-				error = 'Failed to fetch note data.';
-			}
+	function initFromSSR() {
+		const ssr = data as { status?: number; message?: string; data?: Partial<note>[] };
+		if (ssr?.status === 200 && ssr?.data?.[0]) {
+			const serverNote = ssr.data[0] as note;
+			EditorNoteData.value = { ...EditorNoteData.value, ...serverNote };
+			initialTitle = EditorNoteData.value.title;
 			return;
 		}
-
-		const serverNote: note = result.data[0];
-		originalNote = serverNote;
-
-		if (serverNote && serverNote != undefined) {
-			EditorNoteData.value = { ...serverNote };
-			initialTitle = EditorNoteData.value.title;
+		if (ssr?.status) {
+			error = ssr.message || 'Failed to fetch note data.';
 		}
 	}
-	async function getNoteFromLocalStorage(slug: string) {
-		const storedNote = localStorage.getItem(`note:${slug}`);
-		if (storedNote) {
-			hasLocalNote = true;
-			try {
-				localNote = JSON.parse(storedNote);
-			} catch (e) {
-				error = 'Failed to load note from local storage.';
+
+	async function getContentFromServer(slug: string) {
+		try {
+			const response = await fetch(`${slug}?mode=content`, {
+				method: 'GET',
+				headers: { 'Content-Type': 'application/json' }
+			});
+			const result = await response.json();
+			if (result.status !== 200 || !result.data?.[0]) {
+				if (!EditorNoteData.value.content) {
+					error = result.message || 'Failed to fetch note content.';
+				}
+				return;
 			}
-			originalNote = { ...localNote };
-			EditorNoteData.value = { ...localNote };
-			initialTitle = EditorNoteData.value.title;
+			EditorNoteData.value = { ...EditorNoteData.value, content: result.data[0].content };
+			originalNote = JSON.parse(JSON.stringify(EditorNoteData.value));
+		} catch (e) {
+			if (!EditorNoteData.value.content) {
+				error = 'Failed to fetch note content.';
+			}
+		} finally {
+			isContentLoading = false;
 		}
 	}
+
+	function getNoteFromLocalStorage(slug: string) {
+		const storedNote = localStorage.getItem(`note:${slug}`);
+		if (!storedNote) return false;
+		try {
+			const localNote = JSON.parse(storedNote);
+			EditorNoteData.value = { ...EditorNoteData.value, ...localNote };
+			initialTitle = EditorNoteData.value.title;
+			originalNote = JSON.parse(JSON.stringify(EditorNoteData.value));
+			isContentLoading = false;
+			return true;
+		} catch (e) {
+			return false;
+		}
+	}
+
+	initFromSSR();
 	export async function saveNote() {
 		if (isSaving) {
 			showToast('Save already in progress...', 'info');
@@ -156,8 +172,10 @@
 	}
 	onMount(async () => {
 		const slug = $page.url.pathname.split('/')[1];
-		getNoteFromLocalStorage(slug);
-		getNote(slug);
+		if (!EditorNoteData.value.title) {
+			getNoteFromLocalStorage(slug);
+		}
+		await getContentFromServer(slug);
 
 		window.addEventListener('keydown', handleSaveShortcut);
 		editor = document.getElementById('editor') as HTMLDivElement;
@@ -216,7 +234,14 @@
 					<input id="my-drawer-4" type="checkbox" class="drawer-toggle" />
 					<div class="drawer-content flex h-full flex-col">
 						<div class="editor flex min-h-0 flex-1 overflow-y-auto">
-							{#if EditorNoteData.value.type == 'text'}
+							{#if isContentLoading && !EditorNoteData.value.content}
+								<div class="w-full p-4">
+									<div class="skeleton mb-2 h-8 w-2/5"></div>
+									<div class="skeleton mb-2 h-4 w-full"></div>
+									<div class="skeleton mb-2 h-4 w-11/12"></div>
+									<div class="skeleton h-64 w-full"></div>
+								</div>
+							{:else if EditorNoteData.value.type == 'text'}
 								<Tiptap content={EditorNoteData.value.content} editable={true} dataStore={EditorNoteData} />
 							{:else if EditorNoteData.value.type == 'diagram'}
 								{#key excalidrawKey}

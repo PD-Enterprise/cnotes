@@ -50,6 +50,23 @@
 	});
 </script>
 
+<svelte:head>
+	{#if !page.url.pathname.endsWith('/sharing')}
+		<title>Cnotes - Your Smart Note App</title>
+		<meta name="description" content="Cnotes: Take, organize, and share your notes efficiently. PD Enterprise." />
+		<link rel="canonical" href="https://cnotes.pages.dev/" />
+		<meta property="og:title" content="Cnotes - Your Smart Note App" />
+		<meta property="og:description" content="Cnotes: Take, organize, and share your notes efficiently." />
+		<meta property="og:type" content="website" />
+		<meta property="og:url" content="https://cnotes.pages.dev/" />
+		<meta property="og:image" content="/og-image.png" />
+		<meta name="twitter:card" content="summary_large_image" />
+		<meta name="twitter:title" content="Cnotes - Your Smart Note App" />
+		<meta name="twitter:description" content="Cnotes: Take, organize, and share your notes efficiently." />
+		<meta name="twitter:image" content="/og-image.png" />
+	{/if}
+</svelte:head>
+
 {#if !isLoaded}
 	<Loader title="Loading Cnotes..." />
 {/if}

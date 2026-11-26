@@ -6,14 +6,13 @@
 	import Excalidraw from '../../components/Excalidraw.svelte';
 	import { toTitleCase } from '$lib/utils/toTitleCase';
 
-	let errorMessage: string = $state('');
-	let noteData = $state<note | null>(null);
-	let localNote = null;
-	let hasLocalNote = false;
-	let slug: string = $state('');
-	let isLoading: boolean = $state(true);
+	let { data } = $props();
 
-	// Functions
+	let errorMessage: string = $state('');
+	let noteData = $state<Partial<note> | null>(null);
+	let slug: string = $state('');
+	let isContentLoading: boolean = $state(true);
+
 	function formatDate(value: string): string {
 		if (!value) return '';
 		const d = new Date(value);
@@ -21,16 +20,15 @@
 		return d.toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' });
 	}
 
-	async function getNoteFromServer() {
-		const request = await fetch(`/${slug}`, {
-			method: 'GET',
-			headers: { 'Content-Type': 'application/json' }
-		});
-		const result = await request.json();
-		if (result.status != 200) {
-			noteData = null;
-			getNoteFromLocalStorage(slug);
-			switch (result.status) {
+	function initFromSSR() {
+		const ssr = data as { status?: number; message?: string; data?: Partial<note>[] };
+		if (ssr?.status === 200 && ssr?.data?.[0]) {
+			noteData = { ...ssr.data[0] };
+			errorMessage = '';
+			return;
+		}
+		if (ssr?.status) {
+			switch (ssr.status) {
 				case 401:
 					errorMessage = 'You must be logged in to view this note.';
 					break;
@@ -39,39 +37,88 @@
 						"You aren't the owner of this note. You do not have permission to view it.";
 					break;
 				default:
-					errorMessage = 'Note not found or an unexpected error occurred.';
+					errorMessage = ssr.message || 'Note not found or an unexpected error occurred.';
 					break;
 			}
-			isLoading = false;
-			return;
 		}
-
-		const serverNote = result.data[0];
-		noteData = { ...serverNote };
-		isLoading = false;
 	}
-	async function getNoteFromLocalStorage(slug: string) {
-		const storedNote = localStorage.getItem(`note:${slug}`);
-		if (storedNote) {
-			hasLocalNote = true;
-			try {
-				localNote = JSON.parse(storedNote);
-			} catch (e) {
-				errorMessage = 'Failed to load note from local storage.';
-				isLoading = false;
+
+	async function getContentFromServer() {
+		try {
+			const request = await fetch(`/${slug}?mode=content`, {
+				method: 'GET',
+				headers: { 'Content-Type': 'application/json' }
+			});
+			const result = await request.json();
+			if (result.status != 200) {
+				if (!noteData) {
+					switch (result.status) {
+						case 401:
+							errorMessage = 'You must be logged in to view this note.';
+							break;
+						case 403:
+							errorMessage =
+								"You aren't the owner of this note. You do not have permission to view it.";
+							break;
+						default:
+							errorMessage = result.message || 'Note not found or an unexpected error occurred.';
+							break;
+					}
+				}
 				return;
 			}
+
+			const content = result.data?.[0]?.content;
+			if (noteData) {
+				noteData = { ...noteData, content };
+			} else {
+				noteData = { ...result.data[0] };
+			}
+		} catch (e) {
+			if (!noteData) {
+				errorMessage = 'Failed to load note content.';
+			}
+		} finally {
+			isContentLoading = false;
+		}
+	}
+
+	function getNoteFromLocalStorage(currentSlug: string) {
+		const storedNote = localStorage.getItem(`note:${currentSlug}`);
+		if (!storedNote) return;
+		try {
+			const localNote = JSON.parse(storedNote);
 			noteData = { ...localNote };
+			isContentLoading = false;
+		} catch (e) {
+			errorMessage = 'Failed to load note from local storage.';
 		}
 	}
 
 	let lastScrollTop = 0;
 	let scrollEl = $state<HTMLElement>();
 
-	onMount(() => {
+	initFromSSR();
+
+	const pageTitle = $derived(noteData?.title ? `${noteData.title} - Cnotes` : 'Shared Note - Cnotes');
+	const pageDescription = $derived.by(() => {
+		if (!noteData) return 'Shared note on Cnotes.';
+		const bits = [
+			noteData.topic,
+			noteData.academicLevel ? `Level: ${noteData.academicLevel}` : null,
+			noteData.year ? `Year: ${noteData.year}` : null,
+			noteData.language ? `Language: ${noteData.language}` : null
+		].filter(Boolean);
+		return bits.length ? bits.join(' · ') : `Shared note on Cnotes: ${noteData.title ?? 'Untitled'}`;
+	});
+	const pageUrl = $derived($page.url.href);
+
+	onMount(async () => {
 		slug = $page.url.pathname.split('/sharing')[0].split('/')[1];
-		getNoteFromLocalStorage(slug);
-		getNoteFromServer();
+		if (!noteData) {
+			getNoteFromLocalStorage(slug);
+		}
+		await getContentFromServer();
 	});
 	$effect(() => {
 		if (!scrollEl) return;
@@ -106,16 +153,31 @@
 	});
 </script>
 
-{#if isLoading}
-	<div class="reader" style="view-transition-name: note-card-{slug}">
-		<div class="skeleton" style="width: 40%; height: 2rem; margin-bottom: 1rem;"></div>
-		<div class="skeleton" style="width: 60%; height: 1rem; margin-bottom: 0.5rem;"></div>
-		<div class="skeleton" style="width: 100%; height: 1rem; margin-bottom: 0.5rem;"></div>
-		<div class="skeleton" style="width: 90%; height: 1rem; margin-bottom: 0.5rem;"></div>
-		<div class="skeleton" style="width: 95%; height: 1rem; margin-bottom: 1.5rem;"></div>
-		<div class="skeleton" style="width: 100%; height: 8rem;"></div>
-	</div>
-{:else if errorMessage && !noteData}
+<svelte:head>
+	<title>{pageTitle}</title>
+	<meta name="description" content={pageDescription} />
+	<meta property="og:title" content={pageTitle} />
+	<meta property="og:description" content={pageDescription} />
+	<meta property="og:type" content="article" />
+	<meta property="og:url" content={pageUrl} />
+	<meta name="twitter:card" content="summary" />
+	<meta name="twitter:title" content={pageTitle} />
+	<meta name="twitter:description" content={pageDescription} />
+	{#if noteData?.dateCreated}
+		<meta property="article:published_time" content={noteData.dateCreated} />
+	{/if}
+	{#if noteData?.dateUpdated}
+		<meta property="article:modified_time" content={noteData.dateUpdated} />
+	{/if}
+	{#if noteData?.topic}
+		<meta property="article:section" content={noteData.topic} />
+		<meta name="keywords" content={[noteData.topic, noteData.keywords].filter(Boolean).join(', ')} />
+	{:else if noteData?.keywords}
+		<meta name="keywords" content={noteData.keywords} />
+	{/if}
+</svelte:head>
+
+{#if errorMessage && !noteData}
 	<div class="reader error-state">
 		<p class="error-message">{errorMessage}</p>
 		<a class="btn btn-primary btn-sm" href="/">Go home</a>
@@ -130,11 +192,17 @@
 				style="view-transition-name: note-card-{slug}"
 			>
 				<div class="body">
-					{#if noteData.type === 'text'}
-						<Tiptap content={noteData.content} editable={false} />
+					{#if isContentLoading && !noteData.content}
+						<div class="skeleton" style="width: 100%; height: 1rem; margin-bottom: 0.5rem;"></div>
+						<div class="skeleton" style="width: 92%; height: 1rem; margin-bottom: 0.5rem;"></div>
+						<div class="skeleton" style="width: 96%; height: 1rem; margin-bottom: 0.5rem;"></div>
+						<div class="skeleton" style="width: 88%; height: 1rem; margin-bottom: 1.5rem;"></div>
+						<div class="skeleton" style="width: 100%; height: 12rem;"></div>
+					{:else if noteData.type === 'text'}
+						<Tiptap content={noteData.content ?? ''} editable={false} />
 					{:else if noteData.type === 'diagram'}
 						<div class="diagram-wrap">
-							<Excalidraw theme="dark" content={noteData.content} viewModeEnabled={true} />
+							<Excalidraw theme="dark" content={noteData.content ?? ''} viewModeEnabled={true} />
 						</div>
 					{/if}
 				</div>
@@ -147,7 +215,7 @@
 				<div class="grid grid-cols-2 gap-2">
 					{#if noteData.academicLevel}
 						<span class="tag accent">
-							{!isNaN(Number(noteData.academicLevel)) && noteData.academicLevel.trim() !== ''
+							{!isNaN(Number(noteData.academicLevel)) && String(noteData.academicLevel).trim() !== ''
 								? `${noteData.academicLevel}th grade`
 								: noteData.academicLevel}
 						</span>
@@ -155,11 +223,11 @@
 					{#if noteData.topic}
 						<span class="tag muted">{noteData.topic}</span>
 					{/if}
-					<span class="tag {noteData.visibility === 'public' ? 'info' : 'muted'}">
-						{noteData.visibility
-							? noteData.visibility.charAt(0).toUpperCase() + noteData.visibility.slice(1)
-							: ''}
-					</span>
+					{#if noteData.visibility}
+						<span class="tag {noteData.visibility === 'public' ? 'info' : 'muted'}">
+							{noteData.visibility.charAt(0).toUpperCase() + noteData.visibility.slice(1)}
+						</span>
+					{/if}
 					{#if noteData.dateUpdated}
 						<span class="tag muted">Updated {formatDate(noteData.dateUpdated)}</span>
 					{/if}

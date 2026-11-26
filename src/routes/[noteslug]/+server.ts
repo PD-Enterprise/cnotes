@@ -1,26 +1,14 @@
 import { getNote } from '$lib/api/get-note.js';
 import { updateNote } from '$lib/api/update-note';
-import config from '$lib/utils/apiConfig';
 import { returnJson } from '$lib/utils/returnJson';
 
-let email: string;
-
-export async function GET({ url, locals, request }) {
+export async function GET({ url, request }) {
 	const slug = url.pathname.split('/')[1];
-
-	try {
-		const session = await locals.getSession();
-		if (!session) {
-			email = 'null';
-		}
-		email = session.user.email;
-	} catch (error) {
-		email = 'null';
-	}
-
+	const mode = url.searchParams.get('mode') === 'content' ? 'content' : 'metadata';
 	const cookieHeader = request.headers.get('cookie') || '';
+
 	try {
-		const [success, error, message, data] = await getNote(cookieHeader, slug);
+		const [success, error, message, data] = await getNote(cookieHeader, slug, mode);
 		if (error || !success) {
 			return returnJson(data, message, null, error);
 		}
@@ -42,7 +30,6 @@ export async function POST({ locals, request }) {
 	if (!session) {
 		return returnJson(401, 'Unauthorized', null, null);
 	}
-	const email = session.user.email;
 
 	const cookieHeader = request.headers.get('cookie') || '';
 	try {

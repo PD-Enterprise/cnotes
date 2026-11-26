@@ -100,16 +100,20 @@
 
 	initFromSSR();
 
-	const pageTitle = $derived(noteData?.title ? `${noteData.title} - Cnotes` : 'Shared Note - Cnotes');
+	const pageTitle = $derived(
+		noteData?.title ? `${noteData.title} - Cnotes` : 'Shared Note - Cnotes'
+	);
 	const pageDescription = $derived.by(() => {
 		if (!noteData) return 'Shared note on Cnotes.';
 		const bits = [
-			noteData.topic,
+			noteData.topic ? `Topic: ${noteData.topic}` : null,
 			noteData.academicLevel ? `Level: ${noteData.academicLevel}` : null,
-			noteData.year ? `Year: ${noteData.year}` : null,
-			noteData.language ? `Language: ${noteData.language}` : null
+			noteData.year ? `${noteData.year}` : null,
+			noteData.language ? `${noteData.language}` : null
 		].filter(Boolean);
-		return bits.length ? bits.join(' · ') : `Shared note on Cnotes: ${noteData.title ?? 'Untitled'}`;
+		return bits.length
+			? bits.join(' · ')
+			: `Shared note on Cnotes: ${noteData.title ?? 'Untitled'}`;
 	});
 	const pageUrl = $derived($page.url.href);
 
@@ -171,7 +175,10 @@
 	{/if}
 	{#if noteData?.topic}
 		<meta property="article:section" content={noteData.topic} />
-		<meta name="keywords" content={[noteData.topic, noteData.keywords].filter(Boolean).join(', ')} />
+		<meta
+			name="keywords"
+			content={[noteData.topic, noteData.keywords].filter(Boolean).join(', ')}
+		/>
 	{:else if noteData?.keywords}
 		<meta name="keywords" content={noteData.keywords} />
 	{/if}
@@ -193,11 +200,14 @@
 			>
 				<div class="body">
 					{#if isContentLoading && !noteData.content}
-						<div class="skeleton" style="width: 100%; height: 1rem; margin-bottom: 0.5rem;"></div>
-						<div class="skeleton" style="width: 92%; height: 1rem; margin-bottom: 0.5rem;"></div>
-						<div class="skeleton" style="width: 96%; height: 1rem; margin-bottom: 0.5rem;"></div>
-						<div class="skeleton" style="width: 88%; height: 1rem; margin-bottom: 1.5rem;"></div>
-						<div class="skeleton" style="width: 100%; height: 12rem;"></div>
+						<div role="status" aria-label="Loading note content">
+							<span class="sr-only">Loading note content</span>
+							<div class="skeleton" style="width: 100%; height: 1rem; margin-bottom: 0.5rem;"></div>
+							<div class="skeleton" style="width: 92%; height: 1rem; margin-bottom: 0.5rem;"></div>
+							<div class="skeleton" style="width: 96%; height: 1rem; margin-bottom: 0.5rem;"></div>
+							<div class="skeleton" style="width: 88%; height: 1rem; margin-bottom: 1.5rem;"></div>
+							<div class="skeleton" style="width: 100%; height: 12rem;"></div>
+						</div>
 					{:else if noteData.type === 'text'}
 						<Tiptap content={noteData.content ?? ''} editable={false} />
 					{:else if noteData.type === 'diagram'}
@@ -215,7 +225,8 @@
 				<div class="grid grid-cols-2 gap-2">
 					{#if noteData.academicLevel}
 						<span class="tag accent">
-							{!isNaN(Number(noteData.academicLevel)) && String(noteData.academicLevel).trim() !== ''
+							{!isNaN(Number(noteData.academicLevel)) &&
+							String(noteData.academicLevel).trim() !== ''
 								? `${noteData.academicLevel}th grade`
 								: noteData.academicLevel}
 						</span>
@@ -275,6 +286,8 @@
 	.reader .body {
 		font-size: 1.1rem;
 		line-height: 1.85;
+		padding-left: 4vw;
+		padding-right: 4vw;
 	}
 	.reader .body :global(img) {
 		max-width: 100%;
@@ -371,18 +384,14 @@
 		outline: 2px solid var(--color-primary);
 		outline-offset: 2px;
 	}
-	@media (max-width: 900px) {
-		.reader {
-			padding: 0 8px 24px;
+	@media (max-width: 800px) {
+		.reader .body {
+			font-size: 1rem;
+			padding-left: 0;
+			padding-right: 0;
 		}
 	}
 	@media (max-width: 600px) {
-		.reader {
-			padding: 0 8px 24px;
-		}
-		.reader .body {
-			font-size: 1rem;
-		}
 		.diagram-wrap {
 			height: calc(100vh - 65px);
 			min-height: 300px;

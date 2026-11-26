@@ -1,5 +1,6 @@
 <script lang="ts">
 	// Imports
+	import { browser } from '$app/environment';
 	import { onMount } from 'svelte';
 	import type { note } from '../types';
 	import { showToast } from '$lib/utils/svelteToastsUtil';
@@ -8,9 +9,9 @@
 	import Tiptap from '../components/tiptap.svelte';
 	import Excalidraw from '../components/Excalidraw.svelte';
 	import type { ExcalidrawImperativeAPI } from '@excalidraw/excalidraw/types/types';
-	import ShareModel from '../components/shareModel.svelte';
 	import { toTitleCase } from '$lib/utils/toTitleCase';
 	import IconSidebar from '~icons/material-symbols/left-panel-open';
+	import urlConfig from '$lib/utils/urlConfig';
 
 	let { data } = $props();
 
@@ -33,6 +34,7 @@
 	let isContentLoading: boolean = $state(true);
 	let editor: HTMLDivElement;
 	let isDrawerOpen = $state(true);
+	let copyShareLink: ((slug: string) => void) | null = $state(null);
 
 	function closeDrawer() {
 		isDrawerOpen = false;
@@ -78,19 +80,32 @@
 		}
 	}
 
-	function getNoteFromLocalStorage(slug: string) {
+	function readNoteFromLocalStorage(slug: string): note | null {
+		if (!browser) return null;
 		const storedNote = localStorage.getItem(`note:${slug}`);
-		if (!storedNote) return false;
+		if (!storedNote) return null;
 		try {
-			const localNote = JSON.parse(storedNote);
-			EditorNoteData.value = { ...EditorNoteData.value, ...localNote };
-			initialTitle = EditorNoteData.value.title;
-			originalNote = JSON.parse(JSON.stringify(EditorNoteData.value));
-			isContentLoading = false;
-			return true;
-		} catch (e) {
-			return false;
+			return JSON.parse(storedNote) as note;
+		} catch {
+			try {
+				const decodedString = atob(storedNote);
+				return JSON.parse(decodedString) as note;
+			} catch {
+				return null;
+			}
 		}
+	}
+
+	function getNoteFromLocalStorage(slug: string) {
+		const localNote = readNoteFromLocalStorage(slug);
+		if (!localNote) return false;
+		EditorNoteData.value = { ...EditorNoteData.value, ...localNote };
+		initialTitle = EditorNoteData.value.title;
+		originalNote = JSON.parse(JSON.stringify(EditorNoteData.value));
+		if (EditorNoteData.value.content) {
+			isContentLoading = false;
+		}
+		return true;
 	}
 
 	initFromSSR();
@@ -171,8 +186,15 @@
 		}
 	}
 	onMount(async () => {
+		copyShareLink = (slug: string) => {
+			navigator.clipboard
+				.writeText(`${urlConfig.shareUrl}${slug}/sharing`)
+				.then(() => showToast('Link copied to clipboard!', 'success'))
+				.catch(() => showToast('Failed to copy link', 'error'));
+		};
 		const slug = $page.url.pathname.split('/')[1];
-		if (!EditorNoteData.value.title) {
+		const hasLocal = getNoteFromLocalStorage(slug);
+		if (!EditorNoteData.value.title && !hasLocal) {
 			getNoteFromLocalStorage(slug);
 		}
 		await getContentFromServer(slug);
@@ -235,7 +257,8 @@
 					<div class="drawer-content flex h-full flex-col">
 						<div class="editor flex min-h-0 flex-1 overflow-y-auto">
 							{#if isContentLoading && !EditorNoteData.value.content}
-								<div class="w-full p-4">
+								<div class="w-full p-4" role="status" aria-label="Loading note content">
+									<span class="sr-only">Loading note content</span>
 									<div class="skeleton mb-2 h-8 w-2/5"></div>
 									<div class="skeleton mb-2 h-4 w-full"></div>
 									<div class="skeleton mb-2 h-4 w-11/12"></div>
@@ -281,10 +304,7 @@
 									<button
 										class="btn btn-success"
 										onclick={() => {
-											const share_modal = document.getElementById(
-												'share_modal'
-											) as HTMLDialogElement;
-											share_modal.showModal();
+											copyShareLink?.(EditorNoteData.value.slug);
 										}}
 										>Share<svg
 											xmlns="http://www.w3.org/2000/svg"
@@ -382,7 +402,6 @@
 					</div>
 				</div>
 			</div>
-			<ShareModel slug={EditorNoteData.value.slug} />
 		{:else}
 			<div class="loadingNotes"><h1>Loading Your Note...</h1></div>
 		{/if}

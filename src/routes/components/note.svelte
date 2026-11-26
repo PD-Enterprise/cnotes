@@ -47,6 +47,7 @@
 				class="note-title card-title w-full p-1"
 				href="{notes.note.slug}/sharing"
 				style="view-transition-name: note-title-{notes.note.slug}"
+				data-sveltekit-preload-data="hover"
 			>
 				{#if notes.note.title.split(' ').length > 4}
 					{notes.note.title.split(' ').slice(0, 4).join(' ') + '...'}

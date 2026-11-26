@@ -38,6 +38,7 @@
 	import Image from '@tiptap/extension-image';
 	import ImageUploadModal from './ImageUploadModal.svelte';
 	import TextAlign from '@tiptap/extension-text-align';
+	import Typography from '@tiptap/extension-typography';
 	import OcrModal from './ocrModal.svelte';
 
 	let element: any = $state();
@@ -152,7 +153,8 @@
 					types: ['heading', 'paragraph'],
 					alignments: ['left', 'center', 'right', 'justify'],
 					defaultAlignment: 'left'
-				})
+				}),
+				Typography
 			],
 			content: content || '',
 			onTransaction: ({ editor }) => {
